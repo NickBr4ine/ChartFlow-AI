@@ -16,7 +16,14 @@ Este repositório oferece uma demonstração local para estudo. Mantenha o paine
 
 Instale com `pnpm install --frozen-lockfile`. Ao atualizar o lockfile, rode `pnpm audit` para revisar todos os avisos e `pnpm audit --prod` para verificar separadamente os pacotes de execução. A CI bloqueia avisos altos e críticos com `pnpm audit --audit-level=high`.
 
-Na revisão com Jest 30.5.2 e Vite 8.4.2, a auditoria de produção não encontrou avisos. A auditoria completa apontou cinco avisos moderados em `glob` e `minimatch`, usados pelas ferramentas de teste e cobertura. Padrões de busca podem consumir recursos em excesso, ignorar cancelamentos ou incluir arquivos que deveriam ficar de fora. Use apenas padrões confiáveis nos testes e mantenha segredos fora da árvore do projeto. As correções exigem versões principais fora das faixas aceitas pelas dependências atuais. Reavalie os avisos ao atualizar o Jest e as ferramentas de cobertura.
+O Jest 30.5.2 e o `test-exclude` 7.0.2 ainda pedem versões antigas de `glob` ou `minimatch`. O [workspace](pnpm-workspace.yaml) aplica versões corrigidas apenas a esses consumidores. Ao atualizar o Jest ou o Istanbul, confira a árvore com `pnpm -r why glob` e `pnpm -r why minimatch`. Remova as substituições quando os pacotes resolverem versões seguras por conta própria.
+
+Além da [validação local](CONTRIBUTING.md), confirme a descoberta de testes e a cobertura nos dois pacotes. Verifique se os relatórios incluem os módulos de produção esperados e respeitam as exclusões de cada `jest.config.cjs`.
+
+```sh
+pnpm -r run test --listTests
+pnpm -r run test --coverage --coverageReporters=text
+```
 
 ## Comunicação privada
 

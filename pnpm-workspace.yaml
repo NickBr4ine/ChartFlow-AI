@@ -10,7 +10,6 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 
-# Minimum fixes for transitive test and CSS tooling within their existing majors.
 overrides:
   "brace-expansion@1": "^1.1.21"
   "cross-spawn@7": "^7.1.1"
@@ -20,3 +19,9 @@ overrides:
   "baseline-browser-mapping@2": "^2.11.0"
   "@babel/core@7": "^7.29.1"
   "postcss-selector-parser@6": "^6.1.5"
+  # Jest and Istanbul still request older majors. Retest coverage when these parents change.
+  "@jest/reporters@30.5.2>glob": "^14.0.9"
+  "jest-config@30.5.2>glob": "^14.0.9"
+  "jest-runtime@30.5.2>glob": "^14.0.9"
+  "test-exclude@7.0.2>glob": "^14.0.9"
+  "test-exclude@7.0.2>minimatch": "^11.0.13"
