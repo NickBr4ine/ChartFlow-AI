@@ -1,22 +1,20 @@
-"use client";
-
-import { type FormEvent, type ReactNode, useState, useSyncExternalStore } from "react";
-import {
-  clearSession,
-  getStoredSession,
-  login,
-  subscribeToSessionChanges,
-  type AuthSession
-} from "../services/authService";
+import { type FormEvent, type ReactNode, useState, useEffect } from "react";
+import { login, type AuthSession } from "../services/authService";
 
 interface AuthGateProps {
-  readonly children: (session: AuthSession, onLogout: () => void) => ReactNode;
+  readonly children: (session: AuthSession) => ReactNode;
+  readonly onBack: () => void;
 }
 
-export function AuthGate({ children }: AuthGateProps) {
-  const session = useSyncExternalStore(subscribeToSessionChanges, getStoredSession, () => null);
-  const [username, setUsername] = useState("demo");
-  const [password, setPassword] = useState("chartflow");
+export function AuthGate({ children, onBack }: AuthGateProps) {
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  useEffect(() => {
+    if (!session) return;
+    const timer = setTimeout(() => setSession(null), session.expiresAt - Date.now());
+    return () => clearTimeout(timer);
+  }, [session]);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -26,35 +24,31 @@ export function AuthGate({ children }: AuthGateProps) {
     setIsSubmitting(true);
 
     try {
-      await login(username, password);
+      setSession(await login(username, password));
+      setPassword("");
     } catch {
-      setError("Credenciais invalidas.");
+      setError("Confira suas credenciais e se a API local está configurada e ativa.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleLogout = () => {
-    clearSession();
-  };
-
-  if (session) {
-    return <>{children(session, handleLogout)}</>;
-  }
+  if (session) return <>{children(session)}</>;
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-chart-background px-5 text-white">
       <form onSubmit={handleSubmit} className="w-full max-w-sm rounded-md border border-chart-border bg-chart-panel p-5">
         <p className="text-sm font-semibold uppercase text-chart-cyan">ChartFlow AI</p>
-        <h1 className="mt-2 text-xl font-semibold text-white">Autenticacao</h1>
+        <h1 className="mt-2 text-xl font-semibold text-white">Conectar à API local</h1>
+        <p className="mt-3 text-sm text-chart-muted">Opcional. Use os dados de acesso configurados no servidor. Para estudar sem uma conta, volte à simulação.</p>
 
         <label className="mt-5 block text-sm text-chart-muted">
-          Usuario
+          Usuário
           <input
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             className="mt-2 h-11 w-full rounded-md border border-chart-border bg-chart-background px-3 text-white outline-none focus:border-chart-cyan"
-            autoComplete="username"
+            required autoComplete="username"
           />
         </label>
 
@@ -65,7 +59,7 @@ export function AuthGate({ children }: AuthGateProps) {
             onChange={(event) => setPassword(event.target.value)}
             className="mt-2 h-11 w-full rounded-md border border-chart-border bg-chart-background px-3 text-white outline-none focus:border-chart-cyan"
             type="password"
-            autoComplete="current-password"
+            required autoComplete="current-password"
           />
         </label>
 
@@ -78,6 +72,7 @@ export function AuthGate({ children }: AuthGateProps) {
         >
           {isSubmitting ? "Entrando..." : "Entrar"}
         </button>
+        <button type="button" className="mt-4 w-full py-2" onClick={onBack}>Voltar à simulação</button>
       </form>
     </main>
   );

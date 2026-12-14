@@ -1,7 +1,7 @@
 import type { AIInsight, RiskLevel, TechnicalSummary } from "../../domain/entities/Market";
 import type { AIInsightProvider } from "../../domain/ports/AIInsightProvider";
 
-const DISCLAIMER = "Conteudo educacional. Nao e recomendacao de compra, venda ou garantia de resultado.";
+const DISCLAIMER = "Conteúdo educacional. Sem recomendação de investimento.";
 
 export class FakeAIInsightProvider implements AIInsightProvider {
   async generateInsight(summary: TechnicalSummary): Promise<AIInsight> {
@@ -9,11 +9,11 @@ export class FakeAIInsightProvider implements AIInsightProvider {
     const positionText = this.describePricePosition(summary);
 
     return {
+      provider: "local",
       text: [
-        `Cenario educacional para ${summary.symbol} no timeframe ${summary.timeframe}.`,
-        `A tendencia tecnica agregada esta classificada como ${summary.trend}.`,
-        `O preco atual esta ${positionText} em relacao as medias SMA 20, SMA 93 e SMA 230.`,
-        "Use esta leitura para estudar contexto, momentum e pontos de atencao, sem tratar o texto como ordem operacional."
+        `Cenário de estudo para ${summary.symbol} em ${summary.timeframe}.`,
+        `A comparação usa as médias fixas de 20, 93 e 230 períodos.`,
+        `O último fechamento está ${positionText}.`
       ].join(" "),
       riskLevel,
       disclaimer: DISCLAIMER
@@ -44,13 +44,13 @@ export class FakeAIInsightProvider implements AIInsightProvider {
     const aboveCount = positions.filter(Boolean).length;
 
     if (aboveCount === 3) {
-      return "acima das tres medias";
+      return "acima das três médias";
     }
 
     if (aboveCount === 0) {
-      return "abaixo das tres medias";
+      return "no máximo no nível da menor média";
     }
 
-    return "entre as medias principais";
+    return "entre as médias";
   }
 }

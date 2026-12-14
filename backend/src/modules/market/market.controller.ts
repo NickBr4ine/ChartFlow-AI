@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, Controller, Get, Query, UseGuards } from "@nestjs/common";
+import { BadGatewayException, BadRequestException, Controller, Get, Query, UseGuards, Inject } from "@nestjs/common";
 import { AuthGuard } from "../auth/auth.guard";
 import { MarketService } from "./market.service";
 import { MarketAnalysisQuerySchema } from "./interface/http/schemas/MarketAnalysisSchema";
@@ -8,7 +8,7 @@ const TIMEFRAMES = ["1m", "5m", "15m", "1h", "4h", "1d"] as const;
 
 @Controller()
 export class MarketController {
-  constructor(private readonly marketService: MarketService) {}
+  constructor(@Inject(MarketService) private readonly marketService: MarketService) {}
 
   @Get("health")
   health() {
@@ -34,7 +34,7 @@ export class MarketController {
       throw new BadRequestException({
         error: {
           code: "INVALID_MARKET_ANALYSIS_QUERY",
-          message: validation.error.issues[0]?.message ?? "Invalid request query"
+          message: "Invalid request query"
         }
       });
     }

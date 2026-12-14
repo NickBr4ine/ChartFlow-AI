@@ -14,3 +14,11 @@ export function getMovingAverageColor(period: number): string {
 
   return fixedColors[period] ?? palette[Math.abs(period) % palette.length];
 }
+
+export function parsePeriods(text: string): number[] | null {
+  const parts = text.split(",").map(part => part.trim());
+  if (parts.length > 6 || parts.some(part => !/^\d+$/.test(part))) return null;
+  const periods = parts.map(Number);
+  if (periods.some(period => period < 2 || period > 300)) return null;
+  return normalizeMovingAveragePeriods(periods);
+}

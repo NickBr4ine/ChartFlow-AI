@@ -25,7 +25,7 @@ const LINE_COLORS: Record<CryptoPriceLineKind, string> = {
 export function resolveCryptoPriceLine(rule: CryptoPriceLineRule, lastPrice: number): PriceLine | null {
   const value = resolvePrice(rule, lastPrice);
 
-  if (!Number.isFinite(value) || value <= 0) {
+  if (!Number.isFinite(value) || value < 0.00000001 || value > 1e12) {
     return null;
   }
 
@@ -40,13 +40,13 @@ export function resolveCryptoPriceLine(rule: CryptoPriceLineRule, lastPrice: num
 function resolvePrice(rule: CryptoPriceLineRule, lastPrice: number): number {
   switch (rule.kind) {
     case "market-cap":
-      return rule.marketCap && rule.circulatingSupply ? rule.marketCap / rule.circulatingSupply : 0;
+      return (rule.marketCap ?? 0) > 0 && (rule.circulatingSupply ?? 0) > 0 ? rule.marketCap! / rule.circulatingSupply! : 0;
     case "target-percent":
-      return lastPrice * (1 + (rule.targetPercent ?? 0) / 100);
+      return rule.targetPercent === undefined ? 0 : lastPrice * (1 + rule.targetPercent / 100);
     case "long-liquidation":
-      return rule.entryPrice && rule.leverage ? rule.entryPrice * (1 - 1 / rule.leverage) : 0;
+      return rule.entryPrice && rule.entryPrice > 0 && rule.leverage && rule.leverage > 1 ? rule.entryPrice * (1 - 1 / rule.leverage) : 0;
     case "short-liquidation":
-      return rule.entryPrice && rule.leverage ? rule.entryPrice * (1 + 1 / rule.leverage) : 0;
+      return rule.entryPrice && rule.entryPrice > 0 && rule.leverage && rule.leverage > 1 ? rule.entryPrice * (1 + 1 / rule.leverage) : 0;
     case "manual-price":
       return rule.manualPrice ?? 0;
   }

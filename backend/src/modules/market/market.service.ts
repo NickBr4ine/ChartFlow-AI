@@ -8,8 +8,13 @@ import { OpenAIInsightProvider } from "./infrastructure/providers/OpenAIInsightP
 
 @Injectable()
 export class MarketService {
-  private readonly useCase = new GetMarketAnalysisUseCase(new BinanceMarketDataProvider(), createAIInsightProvider());
-  private readonly fallbackUseCase = new GetMarketAnalysisUseCase(new FakeMarketDataProvider(), createAIInsightProvider());
+  private readonly source = process.env.MARKET_SOURCE === "binance" ? "binance" : "simulated";
+  private readonly useCase = new GetMarketAnalysisUseCase(
+    this.source === "binance" ? new BinanceMarketDataProvider() : new FakeMarketDataProvider(),
+    process.env.INSIGHT_SOURCE === "openai" && process.env.OPENAI_API_KEY
+      ? new OpenAIInsightProvider({ apiKey: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL })
+      : new FakeAIInsightProvider()
+  );
 
   async getAnalysis(
     symbol: string,
@@ -17,25 +22,7 @@ export class MarketService {
     limit: number,
     movingAveragePeriods: readonly number[]
   ): Promise<MarketAnalysis> {
-    try {
-      return await this.useCase.execute(symbol, timeframe, limit, movingAveragePeriods);
-    } catch (error) {
-      if (process.env.NODE_ENV === "production") {
-        throw error;
-      }
-
-      return this.fallbackUseCase.execute(symbol, timeframe, limit, movingAveragePeriods);
-    }
+    const analysis = await this.useCase.execute(symbol, timeframe, limit, movingAveragePeriods);
+    return { ...analysis, source: this.source };
   }
-}
-
-function createAIInsightProvider() {
-  if (process.env.OPENAI_API_KEY) {
-    return new OpenAIInsightProvider({
-      apiKey: process.env.OPENAI_API_KEY,
-      model: process.env.OPENAI_MODEL
-    });
-  }
-
-  return new FakeAIInsightProvider();
 }
