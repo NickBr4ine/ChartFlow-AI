@@ -1,6 +1,6 @@
 # Como contribuir
 
-Use Node.js 22.14 ou superior da linha 22 e pnpm 11.0.0. Consulte o [contrato do estudo](SPEC.md) antes de alterar formatos de dados ou o comportamento do gráfico. Para problemas de segurança, siga [o canal privado](SECURITY.md).
+Use Node.js 22.14 ou superior da linha 22 e pnpm 11.29.1. Consulte o [contrato do estudo](SPEC.md) antes de alterar formatos de dados ou o comportamento do gráfico. Para problemas de segurança, siga [o canal privado](SECURITY.md).
 
 ## Validação local
 

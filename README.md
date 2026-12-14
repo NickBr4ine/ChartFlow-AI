@@ -4,7 +4,7 @@ Laboratório local para estudar gráficos de velas e médias móveis simples. A 
 
 ## Abrir o painel
 
-Use Node.js 22.14 ou superior da linha 22 e pnpm 11.0.0. Na raiz, execute os comandos abaixo.
+Use Node.js 22.14 ou superior da linha 22 e pnpm 11.29.1. Na raiz, execute os comandos abaixo.
 
 ```sh
 pnpm install --frozen-lockfile
