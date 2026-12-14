@@ -15,6 +15,7 @@ interface OpenAIInsightProviderConfig {
 
 interface OpenAITextResponse {
   readonly output_text?: string;
+  readonly output?: readonly { content?: readonly { type: string; text?: string }[] }[];
 }
 
 export class OpenAIInsightProvider implements AIInsightProvider {
@@ -37,12 +38,15 @@ export class OpenAIInsightProvider implements AIInsightProvider {
     try {
       const response = await fetch(this.endpoint, {
         method: "POST",
+        signal: AbortSignal.timeout(8000),
+        redirect: "error",
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
           model: this.model,
+          store: false,
           input: [
             {
               role: "system",
@@ -61,13 +65,15 @@ export class OpenAIInsightProvider implements AIInsightProvider {
       }
 
       const data = (await response.json()) as OpenAITextResponse;
-      const text = this.sanitizeText(data.output_text);
+      const message = data.output?.flatMap(item => item.content ?? []).find(part => part.type === "output_text");
+      const text = this.sanitizeText(data.output_text ?? message?.text);
 
       if (!text) {
         return this.fallback.generateInsight(summary);
       }
 
       return {
+        provider: "openai",
         text,
         riskLevel: this.calculateRiskLevel(summary),
         disclaimer: DISCLAIMER

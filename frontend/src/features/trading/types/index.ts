@@ -1,6 +1,6 @@
 import type { Time } from "lightweight-charts";
 
-export type Timeframe = "1m" | "5m" | "15m" | "1h" | "1d";
+export type Timeframe = "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
 
 export type MovingAveragePeriod = number;
 
@@ -66,6 +66,7 @@ export interface PriceLine {
 }
 
 export interface AIInsight {
+  readonly provider?: "local" | "openai";
   readonly text: string;
   readonly riskLevel: RiskLevel;
   readonly disclaimer: string;

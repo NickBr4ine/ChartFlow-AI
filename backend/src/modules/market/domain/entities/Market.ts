@@ -34,12 +34,14 @@ export interface MovingAverageLine {
 }
 
 export interface AIInsight {
+  readonly provider?: "local" | "openai";
   readonly text: string;
   readonly riskLevel: RiskLevel;
   readonly disclaimer: string;
 }
 
 export interface MarketAnalysis {
+  readonly source?: "simulated" | "binance";
   readonly symbol: string;
   readonly timeframe: string;
   readonly candles: readonly Candle[];

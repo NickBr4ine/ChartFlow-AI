@@ -35,7 +35,7 @@ export class FakeMarketDataProvider implements IMarketDataProvider {
 function generateCandles(symbol: string, interval: string, limit: number): Candle[] {
   const random = seededRandom(createSeed(`${symbol}-${interval}`));
   const intervalSeconds = TIMEFRAME_SECONDS[interval] ?? TIMEFRAME_SECONDS["15m"];
-  const baseTime = (Date.now() - limit * intervalSeconds * 1000) / 1000;
+  const baseTime = 1767225600 - limit * intervalSeconds;
   const candles: Candle[] = [];
   let price = INITIAL_PRICES[symbol] ?? 100;
   const volatility = VOLATILITY[symbol] ?? 0.014;

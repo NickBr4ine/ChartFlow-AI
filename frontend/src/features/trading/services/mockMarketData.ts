@@ -8,6 +8,7 @@ const TIMEFRAME_SECONDS: Record<Timeframe, number> = {
   "5m": 300,
   "15m": 900,
   "1h": 3600,
+  "4h": 14400,
   "1d": 86400
 };
 
@@ -69,12 +70,7 @@ export function buildMockMarketAnalysis(
     smaLines,
     lastPrice,
     trend: "neutral",
-    aiInsight: {
-      text: "Fallback educacional de desenvolvimento. A leitura considera apenas candles simulados e medias moveis simples.",
-      riskLevel: "medium",
-      disclaimer: "Conteudo educacional. Nao e recomendacao de compra, venda ou garantia de resultado."
-    },
-    isFallback: true
+    source: "local"
   };
 }
 

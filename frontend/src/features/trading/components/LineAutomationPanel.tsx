@@ -7,7 +7,7 @@ import {
   type CryptoPriceLineKind,
   type CryptoPriceLineRule
 } from "../utils/cryptoPriceLines";
-import { normalizeMovingAveragePeriods } from "../utils/movingAverages";
+import { parsePeriods } from "../utils/movingAverages";
 
 interface LineAutomationPanelProps {
   readonly lastPrice: number;
@@ -19,22 +19,21 @@ interface LineAutomationPanelProps {
 
 const LINE_TYPE_OPTIONS: readonly { readonly value: CryptoPriceLineKind; readonly label: string }[] = [
   { value: "market-cap", label: "Market cap / supply" },
-  { value: "target-percent", label: "Alvo percentual" },
-  { value: "long-liquidation", label: "Liquidacao long" },
-  { value: "short-liquidation", label: "Liquidacao short" },
-  { value: "manual-price", label: "Preco manual" }
+  { value: "target-percent", label: "Variação percentual" },
+  { value: "long-liquidation", label: "Liquidação long" },
+  { value: "short-liquidation", label: "Liquidação short" },
+  { value: "manual-price", label: "Preço manual" }
 ];
 
 const FIELD_HELP = {
-  sma: "Periodos das medias moveis simples desenhadas no grafico. Exemplo: 20, 50, 200 cria tres linhas de tendencia.",
-  lineType: "Escolhe qual formula sera usada para calcular a linha horizontal no grafico.",
-  lineName: "Nome exibido na linha do grafico e na lista de linhas criadas.",
-  marketCap: "Valor de mercado desejado. Com o supply, calcula o preco teorico: market cap dividido pelo supply.",
-  supply: "Quantidade circulante do ativo. Usada com market cap para estimar um preco teorico por moeda.",
-  targetPercent: "Percentual aplicado sobre o preco atual. Valor positivo cria alvo acima; negativo cria alvo abaixo.",
-  entryPrice: "Preco de entrada da operacao. Usado com a alavancagem para estimar a liquidacao aproximada.",
-  leverage: "Multiplicador da posicao. Quanto maior a alavancagem, mais perto fica a linha de liquidacao.",
-  manualPrice: "Preco fixo informado manualmente para marcar suporte, resistencia, alvo ou alerta visual."
+  lineType: "Escolhe qual fórmula será usada para calcular a linha horizontal no gráfico.",
+  lineName: "Nome exibido na linha do gráfico e na lista de linhas criadas.",
+  marketCap: "Valor de mercado desejado. Com o supply, calcula o preço teórico: market cap dividido pelo supply.",
+  supply: "Quantidade circulante do ativo. Usada com market cap para estimar um preço teórico por moeda.",
+  targetPercent: "Percentual aplicado sobre o preço atual. Valor positivo cria uma linha acima e negativo cria uma linha abaixo.",
+  entryPrice: "Preço de entrada da operação. Usado com a alavancagem para estimar a liquidação aproximada.",
+  leverage: "Multiplicador da posição. Quanto maior a alavancagem, mais perto fica a linha de liquidação.",
+  manualPrice: "Preço fixo informado manualmente para marcar suporte, resistência, alvo ou alerta visual."
 } as const;
 
 export function LineAutomationPanel({
@@ -44,9 +43,11 @@ export function LineAutomationPanel({
   onMovingAveragePeriodsChange,
   onPriceLineRulesChange
 }: LineAutomationPanelProps) {
+  const [periodError, setPeriodError] = useState(false);
+  const [lineError, setLineError] = useState(false);
   const [periodInput, setPeriodInput] = useState(movingAveragePeriods.join(", "));
   const [kind, setKind] = useState<CryptoPriceLineKind>("target-percent");
-  const [label, setLabel] = useState("Alvo");
+  const [label, setLabel] = useState("Referência");
   const [marketCap, setMarketCap] = useState("");
   const [circulatingSupply, setCirculatingSupply] = useState("");
   const [entryPrice, setEntryPrice] = useState("");
@@ -60,9 +61,9 @@ export function LineAutomationPanel({
   );
 
   const handleApplyPeriods = () => {
-    const periods = normalizeMovingAveragePeriods(periodInput.split(",").map((period) => Number(period.trim()))).slice(0, 6);
-
-    if (periods.length > 0) {
+    const periods = parsePeriods(periodInput);
+    setPeriodError(!periods);
+    if (periods) {
       onMovingAveragePeriodsChange(periods);
       setPeriodInput(periods.join(", "));
     }
@@ -73,6 +74,7 @@ export function LineAutomationPanel({
     const rule = createRule();
     const resolved = resolveCryptoPriceLine(rule, lastPrice);
 
+    setLineError(!resolved);
     if (!resolved) {
       return;
     }
@@ -98,35 +100,21 @@ export function LineAutomationPanel({
   });
 
   return (
-    <article className="rounded-md border border-chart-border bg-chart-panel p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs uppercase text-chart-muted">Linhas automaticas</p>
-          <h3 className="mt-1 text-base font-semibold text-white">Variaveis cripto</h3>
-        </div>
-        <span className="rounded border border-chart-border px-2 py-1 text-xs text-chart-muted">{resolvedLines.length}</span>
-      </div>
-
+    <article>
       <div className="mt-4">
-        <label className="block text-sm text-chart-muted">
-          <FieldLabel label="SMAs" help={FIELD_HELP.sma} />
-          <div className="mt-2 flex gap-2">
-            <input
-              value={periodInput}
-              onChange={(event) => setPeriodInput(event.target.value)}
-              className="h-10 min-w-0 flex-1 rounded-md border border-chart-border bg-chart-background px-3 text-sm text-white outline-none focus:border-chart-cyan"
-            />
-            <button
-              type="button"
-              onClick={handleApplyPeriods}
-              className="h-10 rounded-md border border-chart-cyan px-3 text-sm font-semibold text-chart-cyan"
-            >
-              Aplicar
-            </button>
-          </div>
-        </label>
+        <label htmlFor="periods" className="text-sm text-chart-muted">Períodos das médias</label>
+        <div className="mt-2 flex gap-2">
+          <input id="periods" value={periodInput} maxLength={32} onChange={event => setPeriodInput(event.target.value)}
+            className="h-10 min-w-0 flex-1 rounded-md border border-chart-border bg-chart-background px-3 text-sm text-white" />
+          <button type="button" onClick={handleApplyPeriods}
+            className="h-10 rounded-md border border-chart-cyan px-3 text-sm font-semibold text-chart-cyan">
+            Aplicar
+          </button>
+        </div>
+        {periodError && <p role="alert">Use até seis números de 2 a 300 separados por vírgulas.</p>}
       </div>
-
+      <h2 className="lines-title">Linhas de referência</h2>
+      <p>Marque um valor para comparar com o último fechamento.</p>
       <form onSubmit={handleAddLine} className="mt-4 space-y-3">
         <label className="block">
           <FieldLabel label="Tipo de linha" help={FIELD_HELP.lineType} />
@@ -146,7 +134,7 @@ export function LineAutomationPanel({
         <label className="block">
           <FieldLabel label="Nome da linha" help={FIELD_HELP.lineName} />
           <input
-            value={label}
+            value={label} maxLength={18}
             onChange={(event) => setLabel(event.target.value)}
             className="mt-2 h-10 w-full rounded-md border border-chart-border bg-chart-background px-3 text-sm text-white outline-none focus:border-chart-cyan"
             placeholder="Nome da linha"
@@ -161,7 +149,7 @@ export function LineAutomationPanel({
         ) : null}
 
         {kind === "target-percent" ? (
-          <NumberInput value={targetPercent} onChange={setTargetPercent} label="% alvo" help={FIELD_HELP.targetPercent} />
+          <NumberInput value={targetPercent} onChange={setTargetPercent} label="Variação (%)" help={FIELD_HELP.targetPercent} />
         ) : null}
 
         {kind === "long-liquidation" || kind === "short-liquidation" ? (
@@ -172,11 +160,12 @@ export function LineAutomationPanel({
         ) : null}
 
         {kind === "manual-price" ? (
-          <NumberInput value={manualPrice} onChange={setManualPrice} label="Preco" help={FIELD_HELP.manualPrice} />
+          <NumberInput value={manualPrice} onChange={setManualPrice} label="Preço" help={FIELD_HELP.manualPrice} />
         ) : null}
 
-        <button type="submit" className="h-10 w-full rounded-md bg-chart-cyan px-3 text-sm font-semibold text-chart-background">
-          Criar linha
+        {lineError && <p role="alert">Confira os valores. A linha precisa de um preço positivo.</p>}
+        <button type="submit" disabled={lastPrice <= 0 || priceLineRules.length >= 6} className="h-10 w-full rounded-md bg-chart-cyan px-3 text-sm font-semibold text-chart-background">
+          {priceLineRules.length >= 6 ? "Limite de seis linhas" : "Adicionar linha"}
         </button>
       </form>
 
@@ -203,7 +192,7 @@ function FieldLabel({ label, help }: { readonly label: string; readonly help: st
   return (
     <span className="flex items-center gap-1.5 text-sm text-chart-muted">
       {label}
-      <span className="group relative inline-flex h-4 w-4 items-center justify-center rounded-full border border-chart-border text-[10px] font-semibold text-chart-cyan">
+      <span tabIndex={0} className="group relative inline-flex h-4 w-4 items-center justify-center rounded-full border border-chart-border text-[10px] font-semibold text-chart-cyan">
         ?
         <span
           role="tooltip"
@@ -243,6 +232,7 @@ function NumberInput({
 }
 
 function toNumber(value: string): number | undefined {
+  if (!/^[+-]?\d+(?:[.,]\d+)?$/.test(value.trim())) return undefined;
   const parsed = Number(value.replace(",", "."));
   return Number.isFinite(parsed) ? parsed : undefined;
 }

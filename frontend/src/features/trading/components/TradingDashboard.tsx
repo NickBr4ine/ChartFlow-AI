@@ -1,10 +1,7 @@
-"use client";
-
 import { useEffect, useMemo, useState } from "react";
-import { buildIndicatorSummary, getLatestEmaValue } from "../utils/ema";
-import { CRYPTO_ASSETS, TIMEFRAMES, fetchMarketAnalysis } from "../services/marketAnalysisService";
+import { CRYPTO_ASSETS, TIMEFRAMES, fetchMarketAnalysis, type MarketAnalysisViewModel } from "../services/marketAnalysisService";
 import { resolveCryptoPriceLine, type CryptoPriceLineRule } from "../utils/cryptoPriceLines";
-import type { AIInsight, Candle, PriceLine, SmaLines, Timeframe } from "../types";
+import type { PriceLine, Timeframe } from "../types";
 import { AIInsightCard } from "./AIInsightCard";
 import { CryptoSelector } from "./CryptoSelector";
 import { DisclaimerBanner } from "./DisclaimerBanner";
@@ -16,150 +13,89 @@ import { MarketSummary } from "./MarketSummary";
 import { TimeframeSelector } from "./TimeframeSelector";
 import { TradingChart } from "./TradingChart";
 
-interface MarketState {
-  readonly candles: readonly Candle[];
-  readonly smaLines: SmaLines;
-  readonly lastPrice: number;
-  readonly aiInsight?: AIInsight;
-  readonly isFallback: boolean;
-}
-
 interface TradingDashboardProps {
-  readonly authToken: string;
-  readonly userName: string;
-  readonly onLogout: () => void;
+  readonly authToken?: string;
+  readonly onSwitch: () => void;
 }
 
-const DEFAULT_MOVING_AVERAGE_PERIODS = [20, 93, 230] as const;
+const SOURCE = {
+  local: "Simulação local",
+  simulated: "API · Simulação",
+  binance: "API · Binance"
+};
 
-export function TradingDashboard({ authToken, userName, onLogout }: TradingDashboardProps) {
-  const [selectedSymbol, setSelectedSymbol] = useState(CRYPTO_ASSETS[0].symbol);
-  const [selectedTimeframe, setSelectedTimeframe] = useState<Timeframe>("15m");
-  const [movingAveragePeriods, setMovingAveragePeriods] = useState<readonly number[]>(DEFAULT_MOVING_AVERAGE_PERIODS);
-  const [priceLineRules, setPriceLineRules] = useState<readonly CryptoPriceLineRule[]>([]);
-  const [marketState, setMarketState] = useState<MarketState | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const selectedAsset = useMemo(
-    () => CRYPTO_ASSETS.find((asset) => asset.symbol === selectedSymbol) ?? CRYPTO_ASSETS[0],
-    [selectedSymbol]
-  );
-
-  const clearMarketState = () => {
-    setMarketState(null);
-    setError(null);
-  };
-
-  const handleSymbolChange = (symbol: string) => {
-    clearMarketState();
-    setSelectedSymbol(symbol);
-  };
-
-  const handleTimeframeChange = (timeframe: Timeframe) => {
-    clearMarketState();
-    setSelectedTimeframe(timeframe);
-  };
-
-  const handleMovingAveragePeriodsChange = (periods: readonly number[]) => {
-    clearMarketState();
-    setMovingAveragePeriods(periods);
-  };
+export function TradingDashboard({ authToken, onSwitch }: TradingDashboardProps) {
+  const [symbol, setSymbol] = useState(CRYPTO_ASSETS[0].symbol);
+  const [interval, setInterval] = useState<Timeframe>("15m");
+  const [periods, setPeriods] = useState<readonly number[]>([20, 93, 230]);
+  const [hidden, setHidden] = useState<number[]>([]);
+  const [rules, setRules] = useState<readonly CryptoPriceLineRule[]>([]);
+  const [data, setData] = useState<MarketAnalysisViewModel | null>(null);
+  const [error, setError] = useState(false);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-
-    async function loadMarketAnalysis() {
-      try {
-        const marketAnalysis = await fetchMarketAnalysis(selectedAsset.symbol, selectedTimeframe, 300, {
-          authToken,
-          movingAveragePeriods
-        });
-
-        if (!controller.signal.aborted) {
-          setMarketState(marketAnalysis);
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setError("Unable to load real market data.");
-        }
-      }
-    }
-
-    void loadMarketAnalysis();
-
+    setData(null);
+    setError(false);
+    fetchMarketAnalysis(symbol, interval, 300, { authToken, movingAveragePeriods: periods, signal: controller.signal })
+      .then(next => { if (!controller.signal.aborted) setData(next); })
+      .catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
-  }, [authToken, movingAveragePeriods, selectedAsset, selectedTimeframe]);
+  }, [symbol, interval, authToken, periods, revision]);
 
-  const lastPrice = marketState?.lastPrice ?? selectedAsset.initialPrice;
-  const firstPrice = marketState?.candles.at(0)?.open ?? selectedAsset.initialPrice;
-  const changePercent = ((lastPrice - firstPrice) / firstPrice) * 100;
-  const indicators = marketState
-    ? marketState.smaLines.map((line) => buildIndicatorSummary(lastPrice, line.period, getLatestEmaValue(line.points)))
-    : [];
-  const priceLines = useMemo(
-    () => priceLineRules.map((rule) => resolveCryptoPriceLine(rule, lastPrice)).filter((line): line is PriceLine => line !== null),
-    [lastPrice, priceLineRules]
-  );
+  const averages = useMemo(() => data?.smaLines.filter(line => !hidden.includes(line.period)) ?? [], [data, hidden]);
+  const priceLines = useMemo(() => rules.map(rule => resolveCryptoPriceLine(rule, data?.lastPrice ?? 0))
+    .filter((line): line is PriceLine => line !== null), [rules, data]);
 
   return (
-    <main className="min-h-screen bg-chart-background text-white">
-      <header className="sticky top-0 z-20 border-b border-chart-border bg-chart-background/95 px-5 py-4 backdrop-blur">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="text-sm font-semibold uppercase text-chart-cyan">ChartFlow AI</p>
-            <h1 className="mt-1 text-2xl font-semibold text-white">Crypto Market Analysis</h1>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <CryptoSelector assets={CRYPTO_ASSETS} selectedSymbol={selectedSymbol} onChange={handleSymbolChange} />
-            <TimeframeSelector
-              timeframes={TIMEFRAMES}
-              selectedTimeframe={selectedTimeframe}
-              onChange={handleTimeframeChange}
-            />
-            <button
-              type="button"
-              onClick={onLogout}
-              className="h-10 rounded-md border border-chart-border px-3 text-sm font-semibold text-chart-muted"
-            >
-              Sair
-            </button>
-          </div>
+    <main className="studio">
+      <header className="mast">
+        <div className="wordmark">
+          <svg aria-hidden="true" width="32" height="34" viewBox="0 0 32 34" fill="none" stroke="currentColor" strokeWidth="3">
+            <path d="M5 11v21m11-30v23m11-18v22"/>
+            <path d="M5 16v11m11-20v13m11-9v11" strokeWidth="8"/>
+          </svg>
+          ChartFlow AI
         </div>
+        <div className="source" role="status">{data ? SOURCE[data.source] : authToken ? "API local" : SOURCE.local}</div>
+        <button className="connect" onClick={onSwitch}>{authToken ? "Sair e simular" : "Conectar à API"}</button>
       </header>
-
-      <MarketSummary asset={selectedAsset} lastPrice={lastPrice} changePercent={changePercent} />
-
-      <section className="flex ">
-       
-
-        <aside className="space-y-4 p-5">
-          <div>
-            <p className="text-xs uppercase text-chart-muted">Indicator State</p>
-            <h2 className="mt-1 text-lg font-semibold text-white">SMA Momentum</h2>
-            {marketState?.isFallback ? (
-              <p className="mt-2 text-sm text-chart-amber">Using development fallback data.</p>
-            ) : null}
+      <div className="workbench">
+        <section className="plot" aria-label="Estudo de velas">
+          <div className="toolbar">
+            <CryptoSelector assets={CRYPTO_ASSETS} selectedSymbol={symbol}
+              onChange={next => { setSymbol(next); setRules([]); }} />
+            <TimeframeSelector timeframes={TIMEFRAMES} selectedTimeframe={interval} onChange={setInterval} />
           </div>
-          {indicators.map((indicator) => (
-            <IndicatorCard key={indicator.period} indicator={indicator} />
-          ))}
-          <LineAutomationPanel
-            lastPrice={lastPrice}
-            movingAveragePeriods={movingAveragePeriods}
-            priceLineRules={priceLineRules}
-            onMovingAveragePeriodsChange={handleMovingAveragePeriodsChange}
-            onPriceLineRulesChange={setPriceLineRules}
-          />
-          <AIInsightCard insight={marketState?.aiInsight} />
+          {error ? (
+            <div>
+              <ErrorState message="Sem dados da API. Confira a conexão e a sessão ou volte à simulação." />
+              <button className="connect" onClick={() => setRevision(revision + 1)}>Tentar novamente</button>
+            </div>
+          ) : !data ? <LoadingState /> : (
+            <>
+              <MarketSummary candles={data.candles} />
+              <TradingChart candles={data.candles} smaLines={averages} priceLines={priceLines} />
+              <AIInsightCard insight={data.aiInsight} />
+            </>
+          )}
+        </section>
+        <aside className="tools">
+          <h2>Médias móveis</h2>
+          <p>Selecione uma média para ocultar ou mostrar sua curva.</p>
+          <div className="averages">
+            {data?.smaLines.map(line => (
+              <IndicatorCard key={line.period} line={line} visible={!hidden.includes(line.period)}
+                onToggle={() => setHidden(hidden.includes(line.period)
+                  ? hidden.filter(period => period !== line.period) : [...hidden, line.period])} />
+            ))}
+          </div>
+          <LineAutomationPanel key={symbol} lastPrice={data?.lastPrice ?? 0} movingAveragePeriods={periods}
+            priceLineRules={rules} onMovingAveragePeriodsChange={next => { setPeriods(next); setHidden([]); }}
+            onPriceLineRulesChange={setRules} />
         </aside>
-      </section>
- <div className="border-b border-chart-border lg:border-b-0 lg:border-r">
-          {error ? <ErrorState message={error} /> : null}
-          {!error && !marketState ? <LoadingState /> : null}
-          {!error && marketState ? (
-            <TradingChart candles={marketState.candles} smaLines={marketState.smaLines} priceLines={priceLines} />
-          ) : null}
-        </div>
+      </div>
       <DisclaimerBanner />
     </main>
   );

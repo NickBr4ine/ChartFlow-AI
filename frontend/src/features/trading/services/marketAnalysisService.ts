@@ -11,7 +11,7 @@ export const CRYPTO_ASSETS: readonly CryptoAsset[] = [
   { symbol: "XRPUSDT", name: "XRP", icon: "XRP", initialPrice: 0.62, volatility: 0.02 }
 ];
 
-export const TIMEFRAMES: readonly Timeframe[] = ["1m", "5m", "15m", "1h", "1d"];
+export const TIMEFRAMES: readonly Timeframe[] = ["1m", "5m", "15m", "1h", "4h", "1d"];
 
 export interface MarketAnalysisViewModel {
   readonly candles: readonly Candle[];
@@ -19,7 +19,7 @@ export interface MarketAnalysisViewModel {
   readonly lastPrice: number;
   readonly trend: "bullish" | "bearish" | "neutral";
   readonly aiInsight?: AIInsight;
-  readonly isFallback: boolean;
+  readonly source: "local" | "simulated" | "binance";
 }
 
 interface ApiCandle {
@@ -32,6 +32,7 @@ interface ApiCandle {
 }
 
 interface ApiMarketAnalysis {
+  readonly source: "simulated" | "binance";
   readonly symbol: string;
   readonly timeframe: string;
   readonly candles: readonly ApiCandle[];
@@ -50,6 +51,7 @@ interface ApiMarketAnalysis {
     readonly disclaimer: string;
   };
   readonly aiInsight?: {
+    readonly provider?: "local" | "openai";
     readonly text: string;
     readonly riskLevel: "low" | "medium" | "high";
     readonly disclaimer: string;
@@ -60,45 +62,35 @@ export async function fetchMarketAnalysis(
   symbol: string,
   timeframe: Timeframe,
   limit = 300,
-  options: { readonly authToken?: string; readonly movingAveragePeriods?: readonly number[] } = {}
+  options: { authToken?: string; movingAveragePeriods?: readonly number[]; signal?: AbortSignal } = {}
 ): Promise<MarketAnalysisViewModel> {
-  try {
-    const params = new URLSearchParams({
-      symbol,
-      timeframe,
-      limit: String(limit)
-    });
-    const movingAveragePeriods = normalizeMovingAveragePeriods(options.movingAveragePeriods);
-
-    if (movingAveragePeriods.length > 0) {
-      params.set("maPeriods", movingAveragePeriods.join(","));
-    }
-
-    const response = await fetch(`/api/market-analysis?${params.toString()}`, {
-      headers: {
-        Accept: "application/json",
-        ...(options.authToken ? { Authorization: `Bearer ${options.authToken}` } : {})
-      },
-      cache: "no-store"
-    });
-
-    if (!response.ok) {
-      throw new Error(`Market analysis request failed with status ${response.status}`);
-    }
-
-    const analysis = (await response.json()) as ApiMarketAnalysis;
-    return toViewModel(analysis, false);
-  } catch (error) {
-    if (import.meta.env.PROD) {
-      throw error;
-    }
-
-    const asset = CRYPTO_ASSETS.find((candidate) => candidate.symbol === symbol) ?? CRYPTO_ASSETS[0];
+  if (!options.authToken) {
+    const asset = CRYPTO_ASSETS.find(candidate => candidate.symbol === symbol);
+    if (!asset) throw new Error("Unknown symbol");
     return buildMockMarketAnalysis(asset, timeframe, limit, options.movingAveragePeriods);
   }
+
+  const params = new URLSearchParams({ symbol, timeframe, limit: String(limit) });
+  const periods = normalizeMovingAveragePeriods(options.movingAveragePeriods);
+  if (periods.length) params.set("maPeriods", periods.join(","));
+  const timeout = AbortSignal.timeout(20000);
+  const response = await fetch(`/api/market-analysis?${params}`, {
+    headers: { Accept: "application/json", Authorization: `Bearer ${options.authToken}` },
+    cache: "no-store",
+    redirect: "error",
+    signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
+  });
+  if (!response.ok) throw new Error("API unavailable");
+
+  const analysis = await response.json() as ApiMarketAnalysis;
+  if (analysis.symbol !== symbol || analysis.timeframe !== timeframe ||
+      !["simulated", "binance"].includes(analysis.source) || analysis.candles.length !== limit) {
+    throw new Error("Incompatible data");
+  }
+  return toViewModel(analysis);
 }
 
-function toViewModel(analysis: ApiMarketAnalysis, isFallback: boolean): MarketAnalysisViewModel {
+function toViewModel(analysis: ApiMarketAnalysis): MarketAnalysisViewModel {
   const candles = analysis.candles.map((candle) => ({
     time: Math.floor(candle.timestamp / 1000) as UTCTimestamp,
     open: candle.open,
@@ -114,7 +106,7 @@ function toViewModel(analysis: ApiMarketAnalysis, isFallback: boolean): MarketAn
     lastPrice: analysis.summary.lastPrice,
     trend: analysis.summary.trend,
     aiInsight: sanitizeAIInsight(analysis.aiInsight),
-    isFallback
+    source: analysis.source
   };
 }
 
@@ -143,6 +135,7 @@ function sanitizeAIInsight(insight: ApiMarketAnalysis["aiInsight"]): AIInsight |
   }
 
   return {
+    provider: insight.provider,
     text: sanitizeEducationalText(insight.text),
     riskLevel: insight.riskLevel,
     disclaimer: sanitizeEducationalText(insight.disclaimer)

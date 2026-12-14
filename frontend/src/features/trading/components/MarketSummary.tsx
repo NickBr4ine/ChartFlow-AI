@@ -1,33 +1,20 @@
-import type { CryptoAsset } from "../types";
+import type { Candle } from "../types";
 
-interface MarketSummaryProps {
-  readonly asset: CryptoAsset;
-  readonly lastPrice: number;
-  readonly changePercent: number;
-}
-
-export function MarketSummary({ asset, lastPrice, changePercent }: MarketSummaryProps) {
-  const isPositive = changePercent >= 0;
-
+export function MarketSummary({ candles }: { candles: readonly Candle[] }) {
+  const last = candles.at(-1)!;
+  const change = (last.close / candles[0].open - 1) * 100;
+  const date = new Date(Number(last.time) * 1000).toLocaleString("pt-BR", {
+    dateStyle: "short", timeStyle: "short", timeZone: "UTC"
+  });
   return (
-    <section className="grid gap-3 border-b border-chart-border px-5 py-4 sm:grid-cols-3">
+    <div className="summary">
+      <h1>{last.close.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 6 })} <small>USDT</small></h1>
       <div>
-        <p className="text-xs uppercase text-chart-muted">Selected Market</p>
-        <h2 className="mt-1 text-xl font-semibold text-white">{asset.symbol}</h2>
+        <b className={change >= 0 ? "rise" : "fall"}>
+          {change > 0 ? "+" : ""}{change.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%
+        </b> em {candles.length} velas
       </div>
-      <div>
-        <p className="text-xs uppercase text-chart-muted">Last Price</p>
-        <p className="mt-1 text-xl font-semibold text-white">
-          {lastPrice.toLocaleString("en-US", { style: "currency", currency: "USD" })}
-        </p>
-      </div>
-      <div>
-        <p className="text-xs uppercase text-chart-muted">24h Change</p>
-        <p className={`mt-1 text-xl font-semibold ${isPositive ? "text-chart-green" : "text-chart-red"}`}>
-          {isPositive ? "+" : ""}
-          {changePercent.toFixed(2)}%
-        </p>
-      </div>
-    </section>
+      <span>Última vela em {date} UTC</span>
+    </div>
   );
 }
