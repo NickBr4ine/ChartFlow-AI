@@ -14,7 +14,9 @@ Este repositório oferece uma demonstração local para estudo. Mantenha o paine
 
 ## Dependências
 
-Use `pnpm install --frozen-lockfile` e `pnpm audit --audit-level=high`. Revise o relatório completo ao atualizar o lockfile. O limiar da CI não garante ausência de problemas. Há dependências transitivas de desenvolvimento com avisos sobre o servidor próprio do esbuild no Windows e a exclusão de caminhos no glob usado pelo Jest. Não execute o servidor independente do esbuild nem use padrões de exclusão para proteger arquivos sensíveis.
+Instale com `pnpm install --frozen-lockfile`. Ao atualizar o lockfile, rode `pnpm audit` para revisar todos os avisos e `pnpm audit --prod` para verificar separadamente os pacotes de execução. A CI bloqueia avisos altos e críticos com `pnpm audit --audit-level=high`.
+
+Na revisão com Jest 30.5.2 e Vite 8.4.2, a auditoria de produção não encontrou avisos. A auditoria completa apontou cinco avisos moderados em `glob` e `minimatch`, usados pelas ferramentas de teste e cobertura. Padrões de busca podem consumir recursos em excesso, ignorar cancelamentos ou incluir arquivos que deveriam ficar de fora. Use apenas padrões confiáveis nos testes e mantenha segredos fora da árvore do projeto. As correções exigem versões principais fora das faixas aceitas pelas dependências atuais. Reavalie os avisos ao atualizar o Jest e as ferramentas de cobertura.
 
 ## Comunicação privada
 

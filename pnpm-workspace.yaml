@@ -4,6 +4,8 @@ packages:
 
 allowBuilds:
   "@nestjs/core": true
+  # Jest uses prebuilt watcher binaries. Do not compile native code during install.
+  "@parcel/watcher": false
   esbuild: true
   sharp: true
   unrs-resolver: true
