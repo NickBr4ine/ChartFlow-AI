@@ -13,13 +13,13 @@
   },
   "dependencies": {
     "lightweight-charts": "^5.2.0",
-    "react": "^19.2.6",
-    "react-dom": "^19.3.1"
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",
     "@types/node": "^25.7.0",
-    "@types/react": "^19.2.14",
+    "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.1.1",
     "autoprefixer": "^10.5.0",
